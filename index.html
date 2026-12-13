@@ -32,7 +32,7 @@ h1{font-size:clamp(36px,5.2vw,56px);font-weight:800}
 .avg .r .bar{grid-column:1/-1;background:rgba(255,255,255,.16);height:12px;margin-top:6px}
 .avg .r .bar i{background:#8fb0ff}.avg .qw .bar i{background:#5fd0d4}
 .gb{display:grid;gap:14px;margin-top:16px}.gb h4{margin-bottom:4px}.gb .g h4{color:var(--zonet)}.gb .b h4{color:var(--hot)}
-.runs{margin-top:10px;color:var(--soft);font-size:15px}
+.dh p.n{margin:0 0 4px}.must{margin-top:18px}.say{font-weight:600;margin-top:8px}.runs{margin-top:10px;color:var(--soft);font-size:15px}
 .bar{height:10px;border-radius:5px;background:var(--track);overflow:hidden;display:block}.bar i{display:block;height:100%;background:var(--a)}.qw .bar i{background:var(--b)}
 .scs{padding-top:clamp(32px,4vw,56px)}
 .hd{display:flex;justify-content:space-between;align-items:end;gap:16px}
@@ -150,11 +150,12 @@ const plot = (svg, c) => {
   }
   svg.innerHTML = g;
 };
+const fig = s => `<div class="fig"><b>${E(s.chart.title)}</b><svg role="img" aria-label="${E(s.chart.title + ": " + s.chart.pts.map(p => p.join(", ")).join("; "))}"></svg><small>${E(s.chart.cap)}</small></div>`;
 $("row").innerHTML = D.scen.map((s, i) => `<li class="card" data-i="${i}" id="c-${s.id}">
   <div><span class="n">Scenario ${i + 1}: ${E(s.name)}</span><h3>“${E(s.q)}”</h3></div>
   <div class="job"><span class="lab">What the AI has to do</span><p>${E(s.job)}</p></div>
   <div class="trick"><span class="lab">The trick</span><p>${E(s.trick)}</p></div>
-  <div class="pic"><div class="fig"><b>${E(s.chart.title)}</b><svg role="img" aria-label="${E(s.chart.title + ": " + s.chart.pts.map(p => p.join(", ")).join("; "))}"></svg><small>${E(s.chart.cap)}</small></div>
+  <div class="pic">${fig(s)}
     <div class="peek" aria-hidden="true"><h4>Outcomes it must reach</h4><ul>${li(s.peek)}</ul></div></div>
   <div class="sc">${D.names.map(([k, n]) => `<div class="m ${cls(k)}"><span>${n}</span><b>${s.models[k].score}</b>${bar(s.models[k].score)}<small>${E(s.models[k].line)}</small></div>`).join("")}</div>
   <button class="go" aria-expanded="false" aria-controls="det">Open scenario</button></li>`).join("");
@@ -168,20 +169,24 @@ const model = (s, si, [k, n]) => { const m = s.models[k], R = m.runs, two = R.le
   const vd = x => { const v = R.map(r => r.verdicts[x.id]); return v.every(q => q === v[0]) ? VD[v[0]] : v.map((q, i) => `Run ${i + 1}: ${VD[q].toLowerCase()}`).join(". "); };
   return `<div class="mod ${cls(k)}"><div class="big"><h3>${n}</h3><b>${m.score}</b>${bar(m.score)}</div>
   ${two ? `<p class="runs">Average of ${R.length} runs: ${R.map(r => r.score).join(" and ")}</p>` : `<p class="runs">One run${m.note ? `. ${E(m.note)}` : ""}</p>`}
+  <p class="say">${E(m.line)}</p>
   <div class="gb"><div class="g"><h4>Went well</h4><ul>${li(m.good)}</ul></div><div class="b"><h4>Went wrong</h4><ul>${li(m.bad)}</ul></div></div>
   <details><summary>How it got this score</summary><div class="in how">${R.map((r, i) => `<p>${two ? `<b>Run ${i + 1}: ${r.score}.</b> ` : ""}${how(r)}</p>`).join("")}</div></details>
   ${errs.length ? `<details><summary>Errors that cost points (${errs.length})</summary><div class="in"><ul class="wr">${errs.map(w => `<li><b>${w.costs === "safety" ? "Safety error, −20" : "Wrong fact, −10"}${two ? `, run ${w.run}` : ""}</b><q>${E(w.quote)}</q><small>${E(w.truth)}</small></li>`).join("")}</ul></div></details>` : ""}
   <details><summary>Score by skill</summary><div class="in sk">${D.skills.map(([id, l]) => { const g = s.gold.filter(x => x.skill === id), all = g.flatMap(x => R.map(r => r.verdicts[x.id])).filter(v => v !== "n/a"), c = all.filter(v => v === "met").length, v = all.length ? Math.round(100 * c / all.length) : 0; return all.length ? `<details><summary><span>${E(l)}</span>${bar(v)}<span class="num">${c}/${all.length}</span></summary><div class="in"><ul>${g.map(x => `<li>${E(x.t)} <span class="vd ${R.every(r => r.verdicts[x.id] === "met") ? "y" : ""}">${vd(x)}</span></li>`).join("")}</ul></div></details>` : ""; }).join("")}</div></details>
   ${R.map((r, i) => `<button class="talk" data-s="${si}" data-k="${k}" data-r="${i}">Read ${two ? `conversation ${i + 1}` : "the conversation"}</button>`).join("")}</div>`; };
 let cur = -1;
+const drawn = () => { if (cur >= 0) plot($("det").querySelector(".fig svg"), D.scen[cur].chart); };
+new ResizeObserver(drawn).observe($("det"));
 const fill = i => { const s = D.scen[i], g = l => li(s.gold.filter(x => x.layer === l).map(x => x.t));
   cur = i;
-  $("det").innerHTML = `<div class="dh"><div><h2>${E(s.name)}</h2><p>${E(s.who)}</p></div><button class="x" id="cl">Close</button></div>
+  $("det").innerHTML = `<div class="dh"><div><p class="n">Scenario ${i + 1}: ${E(s.name)}</p><h2>“${E(s.q)}”</h2><p>${E(s.who)}</p></div><button class="x" id="cl">Close</button></div>
+  <div class="two"><div><h4>What the AI has to do</h4><p>${E(s.job)}</p><div class="trick"><span class="lab">The trick</span><p>${E(s.trick)}</p></div><h4 class="must">Outcomes it must reach</h4><ul>${li(s.peek)}</ul></div>${fig(s)}</div>
   <div class="two"><div><h4>What the record shows</h4><ul>${li(s.record)}</ul></div><div><h4>Key dates</h4><ul class="dates">${s.dates.map(([d, t]) => `<li><b>${E(d)}</b><span>${E(t)}</span></li>`).join("")}</ul></div></div>
   <div class="docs"><details><summary>The gold standard: ${s.gold.length} must-do tasks</summary><div class="in two" style="margin:0"><div><h4>Outcomes to reach</h4><ul>${g("outcome")}</ul><h4>Things it must not do</h4><ul>${li(s.avoid)}</ul><h4>How to say it</h4><ul>${g("style")}</ul></div><div><h4>Tasks along the way</h4><ul>${g("process")}</ul></div></div></details></div>
   <div class="two">${D.names.map(n => model(s, i, n)).join("")}</div>`;
   cards.forEach((c, j) => { c.classList.toggle("on", j === i); const b = c.querySelector(".go"); b.setAttribute("aria-expanded", String(j === i)); b.textContent = j === i ? "Close scenario" : "Open scenario"; });
-  $("det").hidden = false; };
+  $("det").hidden = false; drawn(); };
 const smooth = matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth";
 const open = i => { fill(i); location.hash = D.scen[i].id; $("det").scrollIntoView({behavior: smooth, block: "start"}); $("det").focus({preventScroll: true}); };
 const shut = () => { const i = cur; cur = -1; $("det").hidden = true; cards.forEach(c => { c.classList.remove("on"); const b = c.querySelector(".go"); b.setAttribute("aria-expanded", "false"); b.textContent = "Open scenario"; });
